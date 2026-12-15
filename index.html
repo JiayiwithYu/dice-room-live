@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>联机骰子</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:-apple-system,system-ui,'PingFang SC',sans-serif;background:radial-gradient(circle at 50% 26%,#23516d 0%,#143246 55%,#0b1c29 100%);color:#f3ead6;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+input{-webkit-user-select:text;user-select:text}
+.app{min-height:100dvh;padding:10px 18px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.app.room{gap:14px}
+.home{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;max-width:420px;width:100%;margin:0 auto}
+.home h1{text-align:center;margin:0;font-size:28px;letter-spacing:.18em;color:#ffe3a3}
+.home .sub{text-align:center;margin:0 0 10px;color:#a8bdcb;font-size:14px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#a8bdcb}
+.field input{font:inherit;font-size:18px;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#f6eedc;outline:none}
+.field input:focus{border-color:#ffd98a}
+.primary,.secondary{font:inherit;font-size:18px;letter-spacing:.15em;border-radius:14px;padding:15px 10px;border:0}
+.primary{color:#23180c;background:linear-gradient(#f7e3b0,#dfc388);box-shadow:0 4px 0 #a98d5c}
+.secondary{color:#f0e4c8;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2)}
+.primary:active,.secondary:active{transform:translateY(2px)}
+.or{text-align:center;font-size:12px;color:#8199aa;letter-spacing:.2em}
+.err{color:#ff9d8a;text-align:center;font-size:14px;margin:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px}
+.backbtn{font:inherit;font-size:14px;color:#d9e6f0;background:none;border:0;padding:8px 4px;min-height:36px}
+.roomcode{font-size:14px;color:#bcd3e3;letter-spacing:.1em}
+.roomcode b{font-size:22px;color:#ffe3a3;letter-spacing:.24em;margin-left:4px}
+.live{font-size:12px;color:#8ba2b4}
+.live.on{color:#7fe0a8}
+.label{font-size:13px;color:#a8bdcb;letter-spacing:.1em;margin-bottom:2px}
+.mine{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.dice{display:flex;justify-content:center;gap:min(2.2vw,12px);padding:4px 0}
+.dice.small .die{width:min(13vw,48px)}
+.die{position:relative;width:min(15vw,62px);aspect-ratio:1;background:radial-gradient(circle at 32% 26%,#fffdf4 0%,#f1e6cb 55%,#d8c7a1 100%);border-radius:17%;box-shadow:0 5px 0 #a8916a,0 8px 14px rgba(0,0,0,.4),inset 0 1px 1px #fff}
+.die.empty{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.die.back{background:radial-gradient(circle at 35% 28%,#7c2634 0%,#5a1a27 60%,#3e111b 100%);box-shadow:0 5px 0 #2e0c14,0 8px 14px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#e9b3a0;font-size:22px;font-weight:700}
+.die.rolling{animation:tumble .2s linear infinite}
+@keyframes tumble{0%{transform:rotate(-9deg) translateY(0)}50%{transform:rotate(8deg) translateY(-4px)}100%{transform:rotate(-3deg) translateY(0)}}
+.face{position:absolute;inset:12%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.cell{display:block}
+.pip{display:block;align-self:center;justify-self:center;width:72%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a4a4a,#1c1c1c 70%);box-shadow:inset 0 -1px 1px rgba(255,255,255,.15)}
+.pip.red{background:radial-gradient(circle at 35% 30%,#e15b4a,#a3231a 70%)}
+.total{font-size:15px;color:#e8dcc0;letter-spacing:.08em;min-height:22px}
+.actions{width:100%;display:flex;justify-content:center}
+.roll,.open{font:inherit;font-size:19px;letter-spacing:.25em;border:0;border-radius:15px;width:100%;height:52px}
+.roll{color:#23180c;background:linear-gradient(#f7e3b0,#dfc388);box-shadow:0 4px 0 #a98d5c}
+.roll:disabled{opacity:.55}
+.roll:active{transform:translateY(3px);box-shadow:0 1px 0 #a98d5c}
+.open{color:#fff0d0;background:linear-gradient(#c0392b,#8e2118);box-shadow:0 4px 0 #5d120c;font-size:26px;letter-spacing:.5em}
+.open:active{transform:translateY(3px);box-shadow:0 1px 0 #5d120c}
+.wait{font-size:15px;color:#9fb6c5;padding:14px 0}
+.peers{display:flex;flex-direction:column;gap:10px}
+.empty{text-align:center;color:#8ea7b8;font-size:14px;margin:6px 0}
+.peer{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.result{text-align:center}
+.score{font-size:17px;line-height:1.8;color:#e8dcc0;margin:0;letter-spacing:.08em}
+.score b{font-size:26px;color:#ffe3a3;margin:0 4px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function(){
+  var PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+  var COUNT=5, TOPIC='chenyu-dice-room-', CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var pid=Math.random().toString(36).slice(2,10);
+  var es=null, topic='';
+  var S={mode:'home',name:localStorage.getItem('dice-room.name')||'',codeInput:'',code:'',me:null,others:{},status:'idle',shaking:false,msg:''};
+  var root=document.getElementById('root');
+  var rollTimer=null;
+
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function newCode(){var c='';for(var i=0;i<4;i++)c+=CHARS[Math.floor(Math.random()*CHARS.length)];return c;}
+  function roll5(){var a=[];for(var i=0;i<COUNT;i++)a.push(1+Math.floor(Math.random()*6));return a;}
+  function sumOf(d){return (d||[]).reduce(function(a,b){return a+b;},0);}
+  function dieHtml(v,o){
+    o=o||{};
+    if(o.empty)return '<div class="die empty"></div>';
+    if(o.hidden)return '<div class="die back"><span>?</span></div>';
+    var red=(v===1||v===4),s='';
+    for(var i=0;i<9;i++)s+= PIPS[v].indexOf(i)>=0 ? '<span class="'+(red?'pip red':'pip')+'"></span>' : '<span class="cell"></span>';
+    return '<div class="die '+(o.rolling?'rolling':'')+'"><div class="face">'+s+'</div></div>';
+  }
+
+  function send(snap){
+    if(!topic)return;
+    fetch('https://ntfy.sh/'+topic,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(snap)}).catch(function(){});
+  }
+  function patchMe(p){
+    if(!S.me)return;
+    for(var k in p)S.me[k]=p[k];
+    send(S.me);
+    render();
+  }
+  function handleIncoming(d){
+    if(!d||d.pid===pid)return;
+    if(d.leave){delete S.others[d.pid];render();return;}
+    var prev=S.others[d.pid];
+    var rec={pid:d.pid,name:d.name||'对方',round:d.round||0,rolled:!!d.rolled,open:!!d.open,dice:d.dice||null};
+    var roundUp=false, autoOpen=false;
+    if(rec.round>S.me.round)roundUp=true;
+    if(rec.open&&S.me.rolled&&!S.me.open&&rec.round===S.me.round)autoOpen=true;
+    S.others[d.pid]=rec;
+    if(roundUp){S.me.round=rec.round;S.me.rolled=false;S.me.open=false;S.me.dice=null;send(S.me);}
+    if(autoOpen){S.me.open=true;send(S.me);}
+    if(!prev)send(S.me);
+    render();
+  }
+  function leaveRoom(){
+    if(S.me)send(Object.assign({},S.me,{leave:true}));
+    if(es){es.close();es=null;}
+    topic='';S.others={};S.me=null;S.code='';S.status='idle';S.mode='home';S.shaking=false;S.msg='';
+    if(rollTimer){clearInterval(rollTimer);rollTimer=null;}
+    render();
+  }
+  function enterRoom(code,name){
+    var clean=(name||'').trim()||'玩家';
+    try{localStorage.setItem('dice-room.name',clean);}catch(e){}
+    S.name=clean;
+    S.me={pid:pid,name:clean,round:0,rolled:false,open:false,dice:null};
+    S.others={};S.topic=topic=TOPIC+code;S.code=code;S.mode='room';S.status='connecting';S.msg='';
+    if(es){es.close();es=null;}
+    es=new EventSource('https://ntfy.sh/'+topic+'/sse');
+    es.onopen=function(){S.status='live';send(S.me);render();};
+    es.onmessage=function(ev){
+      try{var w=JSON.parse(ev.data);if(w.event!=='message'||!w.message)return;handleIncoming(JSON.parse(w.message));}catch(e){}
+    };
+    es.onerror=function(){S.status='error';render();};
+    render();
+  }
+  function roll(){
+    if(!S.me||S.shaking||S.me.rolled)return;
+    var finalVals=roll5(),t0=Date.now();
+    S.shaking=true;render();
+    if(rollTimer)clearInterval(rollTimer);
+    rollTimer=setInterval(function(){
+      if(Date.now()-t0<650){S.me.dice=roll5();render();}
+      else{clearInterval(rollTimer);rollTimer=null;S.shaking=false;S.me.dice=finalVals;S.me.rolled=true;S.me.open=false;send(S.me);render();}
+    },70);
+  }
+  function nextRound(){
+    if(!S.me)return;
+    S.me.round=S.me.round+1;S.me.rolled=false;S.me.open=false;S.me.dice=null;send(S.me);render();
+  }
+
+  function render(){
+    if(S.mode==='home'){renderHome();return;}
+    renderRoom();
+  }
+  function renderHome(){
+    root.innerHTML='<div class="app"><div class="home"><h1>联机骰子</h1><p class="sub">各摇五颗，盖着，最后一起开</p>'
+      +'<label class="field"><span>你的名字</span><input id="nm" maxlength="10" placeholder="输入名字" value="'+esc(S.name)+'"></label>'
+      +'<button class="primary" id="createBtn" type="button">创建房间</button>'
+      +'<div class="or">或者</div>'
+      +'<label class="field"><span>房间码</span><input id="cd" maxlength="4" placeholder="四个字符" autocomplete="off" autocapitalize="characters" value="'+esc(S.codeInput)+'"></label>'
+      +'<button class="secondary" id="joinBtn" type="button">加入房间</button>'
+      +(S.msg?'<p class="err">'+esc(S.msg)+'</p>':'')
+      +'</div></div>';
+    var nm=document.getElementById('nm'),cd=document.getElementById('cd');
+    nm.addEventListener('input',function(){S.name=nm.value;});
+    cd.addEventListener('input',function(){S.codeInput=cd.value.toUpperCase();cd.value=S.codeInput;});
+    document.getElementById('createBtn').addEventListener('click',function(){enterRoom(newCode(),S.name);});
+    document.getElementById('joinBtn').addEventListener('click',function(){
+      var c=(S.codeInput||'').trim().toUpperCase();
+      if(c.length<3){S.msg='先把房间码填上';render();return;}
+      enterRoom(c,S.name);
+    });
+  }
+  function renderRoom(){
+    var me=S.me;
+    var list=[];for(var k in S.others)list.push(S.others[k]);
+    var rolled=!!me.rolled,myOpen=!!me.open;
+    var same=list.filter(function(o){return o.round===me.round;});
+    var allRolled=same.length>0&&same.every(function(o){return o.rolled||o.open;});
+    var openOthers=same.filter(function(o){return o.open;});
+    var revealed=myOpen&&openOthers.length>0;
+    var canOpen=rolled&&!myOpen&&allRolled;
+    var mySum=sumOf(me.dice);
+    var myDice=(me.dice||[0,0,0,0,0]).map(function(v){return dieHtml(v,{empty:!me.dice,rolling:S.shaking});}).join('');
+    var actions='';
+    if(!rolled)actions='<button class="roll" id="rollBtn" type="button" '+(S.shaking||list.length===0?'disabled':'')+'>'+(S.shaking?'摇…':list.length===0?'等对方进来…':'摇 骰 子')+'</button>';
+    else if(!myOpen)actions=canOpen?'<button class="open" id="openBtn" type="button">开</button>':'<div class="wait">等对方也摇好</div>';
+    else actions='<button class="roll" id="nextBtn" type="button">再摇一局</button>';
+    var peers='';
+    if(list.length===0)peers='<p class="empty">把房间码报给对方，让他进来</p>';
+    else peers=list.map(function(o){
+      var show=o.open&&o.round===me.round;
+      var oc=(o.dice||[0,0,0,0,0]).map(function(v){return dieHtml(v,{empty:!o.dice,hidden:!!o.dice&&!show});}).join('');
+      var tot=!o.dice?'还没摇':show?'合计 '+sumOf(o.dice)+' 点':'摇好了，盖着呢';
+      return '<div class="peer"><div class="label">'+esc(o.name)+'</div><div class="dice small">'+oc+'</div><div class="total">'+tot+'</div></div>';
+    }).join('');
+    var result='';
+    if(revealed&&openOthers.length){
+      var o=openOthers[0],os=sumOf(o.dice);
+      var cmp=mySum===os?'平手':mySum>os?'你 大':esc(o.name)+' 大';
+      result='<div class="result"><p class="score">你 <b>'+mySum+'</b> · '+esc(o.name)+' <b>'+os+'</b><br>'+cmp+'</p></div>';
+    }
+    root.innerHTML='<div class="app room">'
+      +'<header class="bar"><button class="backbtn" id="leaveBtn" type="button">← 离开</button><div class="roomcode">房间码 <b>'+esc(S.code)+'</b></div><span class="live '+(S.status==='live'?'on':'')+'">'+(S.status==='live'?'在线':S.status==='error'?'重连中…':'连接中…')+'</span></header>'
+      +'<section class="mine"><div class="label">你的骰子</div><div class="dice">'+myDice+'</div><div class="total">'+(rolled?(myOpen?'合计 '+mySum+' 点':'摇好了，先盖着'):'还没摇')+'</div><div class="actions">'+actions+'</div></section>'
+      +'<section class="peers">'+peers+'</section>'
+      +result+'</div>';
+    document.getElementById('leaveBtn').addEventListener('click',leaveRoom);
+    var rb=document.getElementById('rollBtn');if(rb)rb.addEventListener('click',roll);
+    var nb=document.getElementById('nextBtn');if(nb)nb.addEventListener('click',nextRound);
+    var ob=document.getElementById('openBtn');if(ob)ob.addEventListener('click',function(){patchMe({open:true});});
+  }
+  window.addEventListener('beforeunload',function(){try{if(S.me&&topic)navigator.sendBeacon&&navigator.sendBeacon('https://ntfy.sh/'+topic,JSON.stringify(Object.assign({},S.me,{leave:true})));}catch(e){}});
+  render();
+})();
+</script>
+</body>
+</html>
